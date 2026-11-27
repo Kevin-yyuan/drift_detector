@@ -1,55 +1,29 @@
-# Data Drift Detector
+# Data drift detector
 
-A command-line tool to detect data drift between two CSV files.
+**A command-line check that tells you when live data has moved away from what the model was trained on. On the sample files it flags the one shifted feature (p < 0.000001) and passes the three stable ones.**
 
-## Description
+[![License: MIT](https://img.shields.io/badge/license-MIT-teal.svg)](LICENSE) · [On kevinyy.com](https://www.kevinyy.com/#p-drift-detector)
 
-This script provides a simple way to detect data drift between a training dataset and a live dataset. It uses the two-sample Kolmogorov-Smirnov (KS) test to compare the distribution of numerical features common to both datasets. The tool will report whether drift is detected for each feature and give an overall assessment.
+## What it shows
+- **The problem:** models degrade quietly when their inputs change, and nobody notices until the predictions are wrong.
+- **The approach:** a two-sample Kolmogorov-Smirnov test per numeric column, with a significance level you choose.
+- **The result:** in the sample, `feature4` moved from mean 0 to mean 5 and is flagged; `feature1` to `feature3` (p = 0.83, 0.08, 0.69) are not.
 
-This is useful for monitoring machine learning models in production to decide when they need to be retrained.
-
-## Installation
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/Kevin-yyuan/drift_detector.git
-   cd drift_detector
-   ```
-
-2. Install the dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## Usage
-
-The script is run from the command line and accepts the following arguments:
-
-- `--train_path`: (Required) Path to the baseline training data CSV.
-- `--live_path`: (Required) Path to the live data CSV to check for drift.
-- `--alpha`: (Optional) Significance level for the statistical test. Default is 0.05.
-
-### Example
-
-To run the drift detector with the sample data provided:
-
+## Run it
 ```bash
-python3 drift_detector.py --train_path train.csv --live_path live.csv
+uv venv && uv pip install -r requirements.txt
+uv run python drift_detector.py --train_path train.csv --live_path live.csv --alpha 0.05
 ```
 
-This will produce a report similar to the following:
+## How it works
+For every numeric column in both files, `scipy.stats.ks_2samp` compares the two distributions. A p-value below `--alpha` marks the column as drifted, and any drift sets the overall result.
 
-```
-Comparing 'train.csv' and 'live.csv'
-Significance Level (alpha): 0.05
+## Data
+`create_test_data.py` writes 1,000 rows per file; `live.csv` shifts `feature4` on purpose.
 
-Feature              | P-Value         | Drift Detected?
-------------------------------------------------------------
-feature1             | 0.341125        | NO
-feature2             | 0.759370        | NO
-feature3             | 0.400634        | NO
-feature4             | 0.000000        | YES
-------------------------------------------------------------
-Overall Result: Data drift DETECTED. Model retraining may be necessary.
-```
+## Limits and next steps
+- **Many columns, many false alarms.** At alpha 0.05, about one column in twenty will look drifted by chance. A Bonferroni correction or a population stability index would be steadier.
+- **Numeric columns only.** Categorical drift needs a chi-square test.
+- **No seed** in `create_test_data.py`, so regenerated files give slightly different p-values.
+
+MIT licensed. By [Kevin Y](https://www.kevinyy.com/).
